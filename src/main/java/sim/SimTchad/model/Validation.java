@@ -1,8 +1,6 @@
 package sim.SimTchad.model;
 
-import java.util.List;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import jakarta.persistence.*;
 import lombok.Data;
@@ -26,6 +24,9 @@ public class Validation {
 
     @Column(nullable = true)
     private String commune;
+
+    @Column(nullable = true)
+    private String codeProvince;
 
     @Column(nullable = true)
     private String localite;
@@ -67,6 +68,12 @@ public class Validation {
     private String prix;
 
     @Column(nullable = true)
+    private String uniteEquivalence;
+    
+    @Column(nullable = true)
+    private String uniteLocal;
+
+    @Column(nullable = true)
     private String variete;
 
     @Column(nullable = true)
@@ -76,8 +83,14 @@ public class Validation {
     private String enqueteur;
 
     @Column(nullable = true)
+    private String codeEnqueteur;
+
+    @Column(nullable = true)
     private String numeroEnqueteur;
 
     @Column(nullable = true)
     private String superviseur;
+
+    @Column(nullable = true)
+    private String numeroSuperviseur;
 }

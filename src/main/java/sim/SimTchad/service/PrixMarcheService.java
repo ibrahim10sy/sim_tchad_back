@@ -1008,7 +1008,8 @@ private PdfPCell createStyledCell(String text, Font font, BaseColor bgColor) {
 
                 validation.setIdProduit(
                         prix.getProduit() != null ? prix.getProduit().getIdProduit() : null);
-
+                validation.setUniteLocal(prix.getUniteMesure2() != null ? prix.getUniteMesure2() : null);
+                validation.setUniteEquivalence(prix.getUniteMesure1() != null ? prix.getUniteMesure1() : null);
                 validation.setSousCategorie(
                         prix.getProduit() != null ? prix.getProduit().getCategorieProduit().getLibelle() : null);
                 validation.setProduit(
@@ -1026,10 +1027,14 @@ private PdfPCell createStyledCell(String text, Font font, BaseColor bgColor) {
                         prix.getNiveau() != null ? prix.getNiveau().getLibelle() : null);
                 validation.setEnqueteur(
                         prix.getEnqueteur() != null ? prix.getEnqueteur().getNomEnqueteur() : null);
+                validation.setCodeEnqueteur(
+                        prix.getEnqueteur() != null ? prix.getEnqueteur().getCodeEnqueteur() : null);
                 validation.setNumeroEnqueteur(
                         prix.getEnqueteur() != null ? prix.getEnqueteur().getTelephone() : null);
                 validation.setSuperviseur(
                         prix.getEnqueteur() != null ? prix.getEnqueteur().getPersonnel().getNomPersonnel() : null);
+                validation.setNumeroSuperviseur(
+                        prix.getEnqueteur() != null ? prix.getEnqueteur().getPersonnel().getTelephone() : null);
 
                 validationRepository.save(validation);
             }

@@ -39,6 +39,9 @@ public class PrixMarche {
     private Integer  prixUnite3;
 
     @Column(nullable = true)
+    private String uniteMesure1;
+
+    @Column(nullable = true)
     private String uniteMesure2;
 
     @Column(nullable = true)
