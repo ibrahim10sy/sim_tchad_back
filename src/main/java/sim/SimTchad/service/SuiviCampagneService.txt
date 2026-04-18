@@ -1,0 +1,145 @@
+package sim.Simro.service;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Random;
+import java.util.concurrent.atomic.AtomicLong;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
+import sim.Simro.model.SuiviCampagne;
+import sim.Simro.model.SuiviCampagne;
+import sim.Simro.Exception.ResourceNotFoundException;
+import sim.Simro.repository.SuiviCampagneRepository;
+import jakarta.persistence.EntityNotFoundException;
+
+@Service
+public class SuiviCampagneService {
+
+    @Autowired
+    SuiviCampagneRepository vRepository;
+    @Autowired
+    CodeGenerator codeGenerator;
+
+    public SuiviCampagne createSuiviCampagne(SuiviCampagne b) {
+
+        if (b.getCodeSuiviCampagne() != null) {
+            SuiviCampagne a = vRepository.findByCodeSuiviCampagne(b.getCodeSuiviCampagne());
+
+            if (a != null) {
+                new IllegalStateException("Existe déjà avec le même code");
+            }
+        }
+
+          Long currentMaxId = vRepository.findMaxIdSuiviCampagne();
+        AtomicLong idGenerator = new AtomicLong((currentMaxId != null) ? currentMaxId + 1 : 1L);
+
+         long newId = idGenerator.getAndIncrement();
+            int random = new Random().nextInt(9000) + 1000;
+            String code = "Col_" + random + "_" + newId;
+        
+        b.setCodeSuiviCampagne(code);
+        b.setDateAjout(codeGenerator.genereateDate());
+        return vRepository.save(b);
+    }
+
+    public SuiviCampagne updateSuiviCampagne(SuiviCampagne b, String code) {
+        SuiviCampagne var = vRepository.findByCodeSuiviCampagne(code);
+
+        var.setBassinProduction(b.getBassinProduction());
+        var.setDateSemi(b.getDateSemi());
+        var.setSuperficieHa(b.getSuperficieHa());
+        var.setIntrants(b.getIntrants());
+        var.setProduit(b.getProduit());
+        var.setVariete(b.getVariete());
+        var.setCommentaire(b.getCommentaire());
+        var.setCampagne(b.getCampagne());
+        var.setActeur(b.getActeur());
+        var.setVariete(b.getVariete());
+        var.setQuantiteProduitTonne(b.getQuantiteProduitTonne());
+        var.setDateModif(codeGenerator.genereateDate());
+        var.setLatitude(b.getLatitude());
+        var.setLongitude(b.getLongitude());
+
+        return vRepository.save(var);
+    }
+
+    public SuiviCampagne getById(String codeSuiviCampagne) {
+        SuiviCampagne SuiviCampagne = vRepository.findByCodeSuiviCampagne(codeSuiviCampagne);
+        if (SuiviCampagne == null) {
+            new IllegalStateException("Non trouvé");
+        }
+        return SuiviCampagne;
+    }
+
+    public ResponseEntity<String> enableSuiviCampagne(String codeSuiviCampagne) throws Exception {
+        Optional<SuiviCampagne> e = Optional.ofNullable(vRepository.findByCodeSuiviCampagne(codeSuiviCampagne));
+
+        if (e.isPresent()) {
+            e.get().setStatut("Valide");
+            vRepository.save(e.get());
+            return new ResponseEntity<>("Activé avec succès", HttpStatus.OK);
+        } else {
+            return new ResponseEntity<>("Non trouvé avec l'ID " + codeSuiviCampagne, HttpStatus.BAD_REQUEST);
+        }
+
+    }
+
+    public ResponseEntity<String> disableSuiviCampagne(String codeSuiviCampagne) throws Exception {
+        Optional<SuiviCampagne> e = Optional.ofNullable(vRepository.findByCodeSuiviCampagne(codeSuiviCampagne));
+
+        if (e.isPresent()) {
+            e.get().setStatut("Non valide");
+            vRepository.save(e.get());
+            return new ResponseEntity<>("Desactivé avec succès", HttpStatus.OK);
+        } else {
+            return new ResponseEntity<>("Non trouvé avec l'ID " + codeSuiviCampagne, HttpStatus.BAD_REQUEST);
+        }
+
+    }
+
+    public ResponseEntity<String> enableAll(String numFiche) {
+        List<SuiviCampagne> s = vRepository.findByEnqueteCollecte_NumFiche(numFiche);
+
+        if (s.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Suivi Campagne non trouvé");
+        }
+
+        s.forEach(p -> p.setStatut("Valide"));
+        vRepository.saveAll(s);
+
+        return ResponseEntity.ok("Validé avec succès");
+    }
+
+    public ResponseEntity<String> disableAll(String numFiche) {
+        List<SuiviCampagne> s = vRepository.findByEnqueteCollecte_NumFiche(numFiche);
+
+        if (s.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Suivi Campagne non trouvé");
+        }
+
+        s.forEach(p -> p.setStatut("Non valide"));
+        vRepository.saveAll(s);
+
+        return ResponseEntity.ok("Désactivé avec succès");
+    }
+
+    public List<SuiviCampagne> getAllSuiviCampagnes() {
+        List<SuiviCampagne> SuiviCampagneList = vRepository.findAll();
+
+        if (SuiviCampagneList.isEmpty()) {
+            throw new ResourceNotFoundException("Liste vide");
+        }
+
+        return SuiviCampagneList;
+    }
+
+    public String deleteSuiviCampagne(String codeSuiviCampagne) {
+        SuiviCampagne SuiviCampagne = vRepository.findByCodeSuiviCampagne(codeSuiviCampagne);
+        vRepository.delete(SuiviCampagne);
+        return "Supprimé avec success";
+    }
+}

@@ -1,0 +1,55 @@
+package sim.SimTchad.service;
+
+import java.util.List;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import sim.SimTchad.config.OrangeSmsProperties;
+import sim.SimTchad.dto.SmsRequest;
+import sim.SimTchad.service.OrangeAuthService;
+
+import org.springframework.http.*;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class OrangeSmsService {
+
+    private final OrangeAuthService authService;
+    private final OrangeSmsProperties props;
+    private final RestTemplate restTemplate = new RestTemplate();
+
+    @Async
+    public void sendSimpleSms(String campaignTitle,
+                              String projectName,
+                              String messageContent,
+                              List<String> recipients) {
+
+        String token = authService.getToken();
+        log.info("token: {}", token);
+        SmsRequest payload = new SmsRequest(campaignTitle, projectName, messageContent, recipients);
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        // headers.set("X-MSP-Authorization-Key", "Bearer " + token);
+        headers.setBearerAuth(token);
+
+        HttpEntity<SmsRequest> request = new HttpEntity<>(payload, headers);
+        log.info("Envoi SMS → headers: {}", headers);
+        log.info("Envoi SMS → payload: {}", payload);
+        ResponseEntity<String> response = restTemplate.postForEntity(
+                props.getSendUrl(), request, String.class);
+
+
+        if (response.getStatusCode().is2xxSuccessful()) {
+            log.info("SMS envoyé avec succès → Orange retour: {}", response.getBody());
+            log.info("code status : {}", response.getStatusCode());
+        } else {
+            new IllegalStateException(
+                    "Échec d’envoi SMS → HTTP " + response.getStatusCode());
+        }
+    }
+}

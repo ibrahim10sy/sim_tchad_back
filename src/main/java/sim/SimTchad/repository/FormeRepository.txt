@@ -1,0 +1,20 @@
+package sim.SimTchad.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.stereotype.Repository;
+
+import sim.SimTchad.model.FormeProduit;
+
+@Repository
+public interface FormeRepository extends JpaRepository<FormeProduit , Long> {
+    
+    FormeProduit findBylibelle(String libelle);
+
+    FormeProduit findByLibelle(String libelle);
+
+    FormeProduit findByCodeForme(String codeForme);
+
+      @Query("SELECT COALESCE(MAX(e.idFormeProduit), 0) FROM FormeProduit e")
+    Long findMaxIdFormeProduit();
+}

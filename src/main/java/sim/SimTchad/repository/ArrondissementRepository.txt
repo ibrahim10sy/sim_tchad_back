@@ -1,0 +1,23 @@
+package sim.SimTchad.repository;
+
+import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+import sim.SimTchad.model.Arrondissement;
+import sim.SimTchad.model.Departement;
+
+public interface ArrondissementRepository extends JpaRepository<Arrondissement,Long>{
+
+    Arrondissement findByNom(String nom);
+    
+    List<Arrondissement> findByDepartementIdDepartement(Long id);
+
+    Arrondissement findByCodeArrondissement(String nom);
+
+    @Query("SELECT COALESCE(MAX(e.idArronedissement), 0) FROM Arrondissement e")
+    Long findMaxidArronedissement();
+
+    List<Arrondissement> findByDepartementCodeDepartement(String code);
+}

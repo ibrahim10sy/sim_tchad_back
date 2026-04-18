@@ -1,0 +1,63 @@
+package sim.SimTchad.controller;
+
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import io.swagger.v3.oas.annotations.Operation;
+import sim.SimTchad.model.Arrondissement;
+import sim.SimTchad.service.ArrondissementService;
+
+@RestController
+@RequestMapping("/api/arrondissement")
+public class ArrondissementController {
+
+    @Autowired
+    ArrondissementService arrondissementService;
+
+    @PostMapping("/addArrondissement")
+    @Operation(summary = "Création d'arrondissement")
+    public ResponseEntity<Arrondissement> create(@RequestBody Arrondissement n) throws Exception {
+        return new ResponseEntity<>(arrondissementService.createArrondissement(n), HttpStatus.OK);
+    }
+
+    @PutMapping("/update/{codeArrondissement}")
+    @Operation(summary = "Modifier un arrondissement")
+    public ResponseEntity<Arrondissement> update(@RequestBody Arrondissement n, @PathVariable String codeArrondissement) throws Exception {
+        return new ResponseEntity<>(arrondissementService.updateArrondissement(n, codeArrondissement), HttpStatus.OK);
+    }
+
+    @GetMapping("/getAllArrondissement")
+    @Operation(summary = "Liste des arrondissements")
+    public ResponseEntity<List<Arrondissement>> getAll() {
+        return new ResponseEntity<>(arrondissementService.getAllarrondissements(), HttpStatus.OK);
+    }
+
+    @GetMapping("/getByDepartement/{codeArrondissement}")
+    @Operation(summary = "Liste des arrondissements")
+    public ResponseEntity<List<Arrondissement>> getAllByDepartement(@PathVariable String codeArrondissement) {
+        return new ResponseEntity<>(arrondissementService.getAllByDepartement(codeArrondissement), HttpStatus.OK);
+    }
+
+    @GetMapping("/getByCode/{codeArrondissement}")
+    @Operation(summary = "Récuperer un Arrondissement")
+    public ResponseEntity<Arrondissement> getById(@PathVariable String codeArrondissement) {
+        return new ResponseEntity<>(arrondissementService.getId(codeArrondissement), HttpStatus.OK);
+    }
+
+    @DeleteMapping("/delete/{codeArrondissement}")
+    @Operation(summary = "Suppression du arrondissement")
+    public String supprimer(@PathVariable String codeArrondissement) {
+        return arrondissementService.deleteByidArronedissement(codeArrondissement);
+    }
+}

@@ -1,0 +1,86 @@
+package sim.SimTchad.service;
+
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+
+import sim.SimTchad.model.Filiere;
+import sim.SimTchad.model.FormeProduit;
+import sim.SimTchad.repository.FormeRepository;
+
+@Service
+public class FormeService {
+    
+    @Autowired
+    FormeRepository formeRepository;
+    @Autowired
+    CodeGenerator codeGenerator;
+
+    public FormeProduit createForme(FormeProduit forme){
+        FormeProduit form = formeRepository.findByLibelle(forme.getLibelle());
+
+        if(form != null)
+            new IllegalStateException("Cette forme de produit existe déjà");
+
+        if(forme.getCodeForme() != null){
+            FormeProduit a = formeRepository.findByCodeForme(forme.getCodeForme());
+
+            if(a != null){
+                throw new IllegalArgumentException("Une forme existe déjà avec le même code");
+            }
+
+        }
+
+        Long newId = formeRepository.findMaxIdFormeProduit() + 1;
+        forme.setIdFormeProduit(newId);
+           
+            forme.setDateAjout(codeGenerator.genereateDate());
+            return formeRepository.save(forme);
+    }
+    
+    public FormeProduit getById(String code){
+        FormeProduit f = formeRepository.findByCodeForme(code);
+        return f;
+    }
+
+    public List<FormeProduit> getAllForme(){
+        List<FormeProduit> formes = formeRepository.findAll();
+
+        if(formes.isEmpty()){
+            new IllegalStateException("Aucun formes trouvé");
+        }
+        formes = formes
+                .stream().sorted((d1, d2) -> d2.getLibelle().compareTo(d1.getLibelle()))
+                .collect(Collectors.toList());
+        return formes;
+    }
+
+    public FormeProduit update (FormeProduit forme, String codeForme) {
+        FormeProduit formes = formeRepository.findByCodeForme(codeForme);
+
+        formes.setLibelle(forme.getLibelle());
+        formes.setDescription(forme.getDescription());
+        formes.setDateModif(codeGenerator.genereateDate());
+        if(forme.getCodeForme() != null && !forme.getCodeForme().equals(codeForme)){
+            FormeProduit a = formeRepository.findByCodeForme(forme.getCodeForme());
+            
+            if(a != null){
+                throw new IllegalArgumentException("Une forme existe déjà avec le même code");
+            }
+            formes.setCodeForme(forme.getCodeForme());
+
+        }
+        return formeRepository.save(formes);
+    }
+
+    public String deleteForme(String codeForme){
+        FormeProduit formes = formeRepository.findByCodeForme(codeForme);
+
+        formeRepository.delete(formes);
+        return "Supprimé avec success";
+    }
+}

@@ -1,0 +1,50 @@
+package sim.SimTchad.controller;
+
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+import io.swagger.v3.oas.annotations.Operation;
+import sim.SimTchad.model.FormeProduit;
+import sim.SimTchad.service.FormeService;
+
+@RestController
+@RequestMapping("/api/formeProduit")
+public class formeController {
+
+    @Autowired
+    FormeService formeService;
+
+    @PostMapping("/addForme")
+    @Operation(summary = "Création de forme de produit")
+    public ResponseEntity<FormeProduit> createFormes(@RequestBody FormeProduit forme) {
+        return new ResponseEntity<>(formeService.createForme(forme), HttpStatus.CREATED);
+    }
+
+    @PutMapping("/updateForme/{codeForme}")
+    @Operation(summary = "Modification de la forme")
+    public ResponseEntity<FormeProduit> updateForme(@PathVariable String codeForme, @RequestBody FormeProduit forme) {
+        return new ResponseEntity<>(formeService.update(forme, codeForme), HttpStatus.OK);
+    }
+
+    @GetMapping("/getByCode/{codeForme}")
+    @Operation(summary = "Récuperer une  forme par id ")
+    public ResponseEntity<FormeProduit> getById(@PathVariable String codeForme) throws Exception {
+        return new ResponseEntity<>(formeService.getById(codeForme), HttpStatus.OK);
+    }
+
+    @GetMapping("/getAllForme")
+    @Operation(summary = "Récuperation de tout les formes de produit")
+    public ResponseEntity<List<FormeProduit>> getFiliere() {
+        return new ResponseEntity<>(formeService.getAllForme(), HttpStatus.OK);
+    }
+
+    @DeleteMapping("/delete/{codeForme}")
+    @Operation(summary = "Supprimé un forme")
+    public String deleteFormess(@PathVariable String codeForme) {
+        return formeService.deleteForme(codeForme);
+    }
+}

@@ -1,0 +1,71 @@
+package sim.SimTchad.service;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import sim.SimTchad.config.OrangeSmsProperties;
+import sim.SimTchad.dto.AuthRequest;
+import sim.SimTchad.dto.AuthResponse;
+
+import org.springframework.http.*;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.concurrent.atomic.AtomicReference;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class OrangeAuthService {
+
+    private final OrangeSmsProperties props;
+    private final RestTemplate restTemplate = new RestTemplate();
+
+    private final AtomicReference<String> currentToken = new AtomicReference<>();
+    private volatile Instant expiresAt = Instant.EPOCH;
+
+    /** Récupère un token valide (rafraîchit si besoin) */
+    public String getToken() {
+        if (Instant.now().isBefore(expiresAt.minusSeconds(60))) {
+            return currentToken.get();                 // encore valable
+        }
+        return refreshToken();                         // sinon on régénère
+    }
+
+    /** -- Réalise l'appel /authenticate et met à jour le cache -- */
+    private String refreshToken() {
+        AuthRequest body = new AuthRequest(props.getUsername(), props.getPassword());
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        AuthResponse response = restTemplate.postForObject(
+                props.getAuthUrl(),
+                new HttpEntity<>(body, headers),
+                AuthResponse.class);
+
+        if (response == null || response.token() == null) {
+            new IllegalStateException("Impossible de récupérer le token Orange SMS");
+        }
+
+        currentToken.set(response.token());
+        expiresAt = Instant.now().plus(Duration.ofHours(1));
+        log.info("Token Orange SMS rafraîchi, valide jusqu’à {}", expiresAt);
+        return response.token();
+    }
+
+    /** -- Rafraîchissement proactif toutes les 55 min (par défaut) -- */
+    @Scheduled(
+        initialDelay = 0,
+        fixedDelayString = "${orange.sms.token-refresh-delay}"
+    )
+    public void scheduledRefresh() {
+        try {
+            refreshToken();
+        } catch (Exception ex) {
+            log.error("Échec de rafraîchissement du token Orange SMS : {}", ex.getMessage());
+        }
+    }
+}

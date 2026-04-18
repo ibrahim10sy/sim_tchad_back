@@ -1,0 +1,102 @@
+package sim.SimTchad.service;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import sim.SimTchad.model.Arrondissement;
+import sim.SimTchad.repository.ArrondissementRepository;
+
+
+@Service
+public class ArrondissementService {
+    
+    @Autowired
+    private ArrondissementRepository rRepository;
+    @Autowired
+    CodeGenerator codeGenerator;
+
+    public Arrondissement createArrondissement(Arrondissement arrondissement){
+        Arrondissement arrondissements = rRepository.findByNom(arrondissement.getNom());
+
+        if(arrondissements != null){
+
+            new IllegalStateException("Arrondissement existe déjà");
+        }
+        if(arrondissement.getCodeArrondissement() != null){
+            Arrondissement a = rRepository.findByCodeArrondissement(arrondissement.getCodeArrondissement());
+            if(a != null){
+                throw new IllegalArgumentException("Arrondissement existe déjà avec le même code");
+            }
+        }
+        
+        Long newId = rRepository.findMaxidArronedissement() + 1;
+        arrondissement.setIdArronedissement(newId);
+        // String codes = codeGenerator.genererCode();
+        
+        return rRepository.save(arrondissement);
+    }
+
+    public Arrondissement updateArrondissement(Arrondissement arrondissement, String codeArrondissement){
+
+        Arrondissement r= rRepository.findByCodeArrondissement(codeArrondissement);
+        r.setNom(arrondissement.getNom());
+        r.setDescription(arrondissement.getDescription());
+        r.setDepartement(arrondissement.getDepartement());
+        if(arrondissement.getCodeArrondissement() != null && !arrondissement.getCodeArrondissement().equals(codeArrondissement)){
+            Arrondissement a = rRepository.findByCodeArrondissement(arrondissement.getCodeArrondissement());
+            if(a != null){
+                throw new IllegalArgumentException("Arrondissement existe déjà avec le même code");
+            }
+            r.setCodeArrondissement(arrondissement.getCodeArrondissement());
+
+        }
+    return rRepository.save(r);
+    }
+
+    public Arrondissement getId(String codeArrondissement){
+        Arrondissement r= rRepository.findByCodeArrondissement(codeArrondissement);
+        return r;
+    }
+
+    public List<Arrondissement> getAllarrondissements() {
+        List<Arrondissement> arrondissements = rRepository.findAll();
+
+        if (arrondissements.isEmpty()) {
+            new IllegalStateException("Arrondissement non trouvé");
+        }
+
+        arrondissements = arrondissements
+            .stream()
+            .sorted((s1, s2) -> s2.getNom().compareTo(s1.getNom()))
+            .collect(Collectors.toList());
+        return arrondissements;
+    }
+
+    public List<Arrondissement> getAllByDepartement(String code) {
+        List<Arrondissement> arrondissements = rRepository.findByDepartementCodeDepartement(code);
+
+        if (arrondissements.isEmpty()) {
+            new IllegalStateException("Arrondissement non trouvé");
+        }
+
+        arrondissements = arrondissements
+            .stream()
+            .sorted((s1, s2) -> s2.getNom().compareTo(s1.getNom()))
+            .collect(Collectors.toList());
+        return arrondissements;
+    }
+
+    public String deleteByidArronedissement(String codeArrondissement){
+        Arrondissement Arrondissement = rRepository.findByCodeArrondissement(codeArrondissement);
+        if(Arrondissement == null){
+            new IllegalStateException("Arrondissement à supprimer n'existe pas");
+        }
+        rRepository.delete(Arrondissement);
+        return "Arrondissement supprimé avec succèss";
+    }
+    
+}
+

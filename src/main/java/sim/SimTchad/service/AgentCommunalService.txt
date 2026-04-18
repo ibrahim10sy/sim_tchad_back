@@ -1,0 +1,134 @@
+package sim.Simro.service;
+
+import java.util.List;
+import java.util.Optional;
+
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
+
+import sim.Simro.Exception.ResourceNotFoundException;
+import sim.Simro.model.AgentCommunal;
+import sim.Simro.repository.AgentRepository;
+
+@Service
+public class AgentCommunalService {
+
+    @Autowired
+    AgentRepository aRepository;
+    @Autowired
+    CodeGenerator codeGenerator;
+
+    public AgentCommunal createAgentCommnunal(AgentCommunal b) {
+
+        if (b.getCodeAgent() != null) {
+            AgentCommunal a = aRepository.findByCodeAgent(b.getCodeAgent());
+
+            if (a != null) {
+                new IllegalStateException("Existe déjà avec le même code");
+            }
+        }
+
+        b.setDateAjout(codeGenerator.genereateDate());
+        return aRepository.save(b);
+    }
+
+    public AgentCommunal updateAgentCommnunal(AgentCommunal b, String codeAgent) {
+        AgentCommunal var = aRepository.findByCodeAgent(codeAgent);
+
+        var.setObservation(b.getObservation());
+        var.setFluxEntrantTonne(b.getFluxEntrantTonne());
+        var.setFluxSortantTonne(b.getFluxSortantTonne());
+        var.setDisponibilite(b.Disponibilite());
+        var.setDifficulte(b.Difficulte());
+        var.setDateCollecte(b.DateCollecte());
+        var.setProduit(b.Produit());
+        var.setNiveau(b.Niveau());
+        var.setLatitude(b.getLatitude());
+        var.setLongitude(b.getLongitude());
+        var.setDateModif(codeGenerator.genereateDate());
+
+        return aRepository.save(var);
+    }
+
+    public AgentCommunal getById(String codeAgent) {
+        AgentCommunal agentCommnunal = aRepository.findByCodeAgent(codeAgent);
+
+        if (agentCommnunal == null) {
+            new IllegalStateException("Agent non trouvé");
+        }
+        return agentCommnunal;
+    }
+
+    public ResponseEntity<String> enableAgentCommnunal(String codeAgent) throws Exception {
+        Optional<AgentCommunal> e = Optional.ofNullable(aRepository.findByCodeAgent(codeAgent));
+
+        if (e.isPresent()) {
+            e.get().setStatut("Valide");
+            aRepository.save(e.get());
+            return new ResponseEntity<>("Activé avec succès", HttpStatus.OK);
+        } else {
+            return new ResponseEntity<>("Non trouvé avec l'ID " + codeAgent, HttpStatus.BAD_REQUEST);
+        }
+
+    }
+
+    public ResponseEntity<String> disableAgentCommnunal(String codeAgent) throws Exception {
+        Optional<AgentCommunal> e = Optional.ofNullable(aRepository.findByCodeAgent(codeAgent));
+
+        if (e.isPresent()) {
+            e.get().setStatut("Non valide");
+            aRepository.save(e.get());
+            return new ResponseEntity<>("Desactivé avec succès", HttpStatus.OK);
+        } else {
+            return new ResponseEntity<>("Non trouvé avec l'ID " + codeAgent, HttpStatus.BAD_REQUEST);
+        }
+
+    }
+
+    public List<AgentCommunal> getAllAgent() {
+        List<AgentCommunal> agentCommnunalList = aRepository.findAll();
+
+        if (agentCommnunalList.isEmpty()) {
+            throw new ResourceNotFoundException("Liste vide");
+        }
+
+        return agentCommnunalList;
+    }
+
+    public ResponseEntity<String> enableAll(String numFiche) {
+        List<AgentCommunal> s = aRepository.findByEnqueteCollecte_NumFiche(numFiche);
+
+        if (s.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Agent non trouvé");
+        }
+
+        s.forEach(p -> p.setStatut("Valide"));
+        aRepository.saveAll(s);
+
+        return ResponseEntity.ok("Validé avec succès");
+    }
+
+    public ResponseEntity<String> disableAll(String numFiche) {
+        List<AgentCommunal> s = aRepository.findByEnqueteCollecte_NumFiche(numFiche);
+
+        if (s.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Agent non trouvé");
+        }
+
+        s.forEach(p -> p.setStatut("Non valide"));
+        aRepository.saveAll(s);
+
+        return ResponseEntity.ok("Désactivé avec succès");
+    }
+
+    public String deleteAgent(String codeAgent) {
+        AgentCommunal agentCommnunal = aRepository.findByCodeAgent(codeAgent);
+        aRepository.delete(agentCommnunal);
+        return "Supprimé avec success";
+    }
+
+}

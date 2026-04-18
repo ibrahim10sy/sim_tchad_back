@@ -1,0 +1,18 @@
+package sim.Simro.config;
+
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+@Service
+public class AsyncSendService {
+
+    @Async
+    public void sendToGroupAsync(String groupId, byte[] pdfBytes, String filename, String message, SendService sendService) {
+        try {
+            sendService.sendFileToGroup(groupId.replace("@g.us", ""), pdfBytes, filename, message);
+            System.out.println("Envoyé au groupe : " + groupId);
+        } catch (Exception e) {
+            System.err.println("Échec d'envoi au groupe " + groupId + " : " + e.getMessage());
+        }
+    }
+}
