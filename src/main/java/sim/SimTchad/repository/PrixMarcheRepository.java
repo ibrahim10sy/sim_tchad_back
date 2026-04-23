@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository;
 import sim.SimTchad.model.PrixMarche;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -159,4 +160,11 @@ public interface PrixMarcheRepository  extends JpaRepository<PrixMarche , Long>{
     List<PrixMarche> findByEnqueteur_CodeEnqueteurAndMarche_CodeMarcheAndStatut(String code, String codeMarche,
             String string); 
 
+    @Query("""
+        SELECT p FROM PrixMarche p
+        LEFT JOIN FETCH p.donneesSpecifiques d
+        LEFT JOIN FETCH d.caracteristique
+        WHERE p.idPrixMarche = :id
+    """)
+    Optional<PrixMarche> findWithDetails(Long id);
 }

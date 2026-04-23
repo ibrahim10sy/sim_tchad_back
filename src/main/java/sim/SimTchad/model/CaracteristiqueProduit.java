@@ -4,8 +4,10 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
+import lombok.Data;
 
 @Entity
+@Data
 public class CaracteristiqueProduit {
 
     @Id
@@ -15,9 +17,7 @@ public class CaracteristiqueProduit {
     private String nom; // couleur, taille, race
 
     private String type; 
-    // text, number, select, boolean
-
-    private boolean obligatoire;
+    // TEXTE, NOMBRE, 
 
     @ManyToOne
     private Produit produit;

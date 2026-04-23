@@ -2,8 +2,12 @@ package sim.SimTchad.model;
 
 import lombok.Data;
 
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -11,6 +15,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 
 @Entity
 @Data
@@ -36,7 +41,7 @@ public class PrixMarche {
     private int prixUnite2;
 
     @Column(nullable = true)
-    private Integer  prixUnite3;
+    private Integer prixUnite3;
 
     @Column(nullable = true)
     private String uniteMesure1;
@@ -80,7 +85,7 @@ public class PrixMarche {
 
     @Column(nullable = true)
     private String longitude;
-    
+
     @Column(nullable = true)
     private String moyenTransport;
 
@@ -101,6 +106,10 @@ public class PrixMarche {
 
     private String commercant;
 
+    @JsonManagedReference
+    @OneToMany(mappedBy = "prixMarche", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<DonneeSpecifique> donneesSpecifiques;
+
     @ManyToOne
     @JoinColumn(name = "idProduit")
     private Produit produit;
@@ -120,6 +129,5 @@ public class PrixMarche {
     @ManyToOne
     @JoinColumn(name = "num_fiche")
     private EnqueteCollecte enqueteCollecte;
-
 
 }

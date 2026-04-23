@@ -34,9 +34,12 @@ import com.itextpdf.text.pdf.PdfPTable;
 import com.itextpdf.text.pdf.PdfWriter;
 
 import sim.SimTchad.config.GreenApiConfig;
+import sim.SimTchad.dto.DonneeSpecifiqueRequest;
 import sim.SimTchad.model.Acteur;
+import sim.SimTchad.model.CaracteristiqueProduit;
 import sim.SimTchad.model.Commune;
 import sim.SimTchad.model.Correspondant;
+import sim.SimTchad.model.DonneeSpecifique;
 import sim.SimTchad.model.EnqueteCollecte;
 import sim.SimTchad.model.EnqueteCollecteDTO;
 import sim.SimTchad.model.Enqueteur;
@@ -46,6 +49,7 @@ import sim.SimTchad.model.Personnel;
 import sim.SimTchad.model.PrixMarche;
 import sim.SimTchad.model.Validation;
 import sim.SimTchad.repository.ActeurRepository;
+import sim.SimTchad.repository.CaracteristiqueProduitRepository;
 import sim.SimTchad.repository.CommuneRepository;
 import sim.SimTchad.repository.CorrespondantRepository;
 import sim.SimTchad.repository.EnqueteCollecteRepo;
@@ -97,8 +101,10 @@ public class PrixMarcheService {
     MarcheRepository marcheRepository;
     @Autowired
     CommuneRepository communeRepository;
-    // @Autowired
-    // OrangeSmsService orangesms;
+    @Autowired
+    CaracteristiqueProduitRepository caracteristiqueRepository;
+    @Autowired
+    DonneeSpecifiqueService donneeSpecifiqueService;
     @Autowired
     ValidationRepository validationRepository;
 
@@ -169,7 +175,8 @@ public class PrixMarcheService {
         return p;
     }
 
-    public List<PrixMarche> createPrixMarcheList(List<PrixMarche> prixList, List<MultipartFile> imageFiles)
+    public List<PrixMarche> createPrixMarcheList(List<PrixMarche> prixList, List<MultipartFile> imageFiles,
+            List<List<DonneeSpecifiqueRequest>> donneesSpecifiquesList)
             throws Exception {
         long startTime = System.currentTimeMillis();
         System.out.println("Début ajout");
@@ -185,7 +192,9 @@ public class PrixMarcheService {
 
         int imageIndex = 0; // pour suivre les images utilisées
 
-        for (PrixMarche prix : prixList) {
+        for (int i = 0; i < prixList.size(); i++) {
+            PrixMarche prix = prixList.get(i);
+
             long newId = idGenerator.getAndIncrement();
             int random = new Random().nextInt(9000) + 1000;
             String code = "Col_" + random + "_" + newId;
@@ -229,7 +238,14 @@ public class PrixMarcheService {
             }
 
             System.out.println("Ajout de l'objet PrixMarche avec le code : " + code);
+
             PrixMarche savedPrix = pRepository.save(prix);
+
+            if (donneesSpecifiquesList != null && i < donneesSpecifiquesList.size()) {
+                List<DonneeSpecifiqueRequest> requests = donneesSpecifiquesList.get(i);
+
+                donneeSpecifiqueService.saveAll(savedPrix, requests);
+            }
 
             // ✅ Correction ici
             if (imageUploaded) {
@@ -281,7 +297,7 @@ public class PrixMarcheService {
                 byte[] pdfBytes = generateEnquetePdfBytes(prixList, enquete, enqueteur);
                 String msg = "Résumé de l'enquête";
 
-                String filename = "rapport_enquete" 
+                String filename = "rapport_enquete"
                         // (m.getMarche() != null ? m.getMarche().getNomMarche() : "")
                         + ".pdf";
 
@@ -300,128 +316,148 @@ public class PrixMarcheService {
     }
 
     public byte[] generateEnquetePdfBytes(List<PrixMarche> prixList, EnqueteCollecte enquete, Enqueteur enqueteur)
-        throws DocumentException, IOException {
+            throws DocumentException, IOException {
 
-    ByteArrayOutputStream out = new ByteArrayOutputStream();
-    Document document = new Document(PageSize.A4, 36, 36, 54, 36); // Marges ajustées
-    PdfWriter.getInstance(document, out);
-    document.open();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        Document document = new Document(PageSize.A4, 36, 36, 54, 36); // Marges ajustées
+        PdfWriter.getInstance(document, out);
+        document.open();
 
-    PrixMarche m = (prixList != null && !prixList.isEmpty()) ? prixList.get(0) : null;
-    Marche marche = (m != null) ? marcheRepository.findById(m.getMarche().getIdMarche()).orElseThrow(() -> new IllegalArgumentException("Non trouvé")) : null; 
-    // Commune commune = (m != null) ? communeRepository.findById(enquete.getCommune().getIdCommune()).orElseThrow(() -> new IllegalArgumentException("Non trouvé")) : null; 
-    Commune commune = (m != null) ? communeRepository.findById(m.getMarche().getCommune().getIdCommune()).orElseThrow(() -> new IllegalArgumentException("Non trouvé")) : null; 
+        PrixMarche m = (prixList != null && !prixList.isEmpty()) ? prixList.get(0) : null;
+        Marche marche = (m != null)
+                ? marcheRepository.findById(m.getMarche().getIdMarche())
+                        .orElseThrow(() -> new IllegalArgumentException("Non trouvé"))
+                : null;
+        // Commune commune = (m != null) ?
+        // communeRepository.findById(enquete.getCommune().getIdCommune()).orElseThrow(()
+        // -> new IllegalArgumentException("Non trouvé")) : null;
+        Commune commune = (m != null) ? communeRepository.findById(m.getMarche().getCommune().getIdCommune())
+                .orElseThrow(() -> new IllegalArgumentException("Non trouvé")) : null;
 
-    // Styles
-    BaseColor SIM_GREEN = new BaseColor(0, 128, 0);
-    BaseColor LIGHT_GRAY = new BaseColor(245, 245, 245);
-    Font mainTitleFont = new Font(Font.FontFamily.HELVETICA, 18, Font.BOLD, SIM_GREEN);
-    Font subTitleFont = new Font(Font.FontFamily.HELVETICA, 14, Font.BOLD, BaseColor.DARK_GRAY);
-    Font labelFont = new Font(Font.FontFamily.HELVETICA, 10, Font.BOLD);
-    Font valueFont = new Font(Font.FontFamily.HELVETICA, 10, Font.NORMAL);
-    Font headerFont = new Font(Font.FontFamily.HELVETICA, 10, Font.BOLD, BaseColor.WHITE);
-    Font cellFont = new Font(Font.FontFamily.HELVETICA, 9, Font.NORMAL);
+        // Styles
+        BaseColor SIM_GREEN = new BaseColor(0, 128, 0);
+        BaseColor LIGHT_GRAY = new BaseColor(245, 245, 245);
+        Font mainTitleFont = new Font(Font.FontFamily.HELVETICA, 18, Font.BOLD, SIM_GREEN);
+        Font subTitleFont = new Font(Font.FontFamily.HELVETICA, 14, Font.BOLD, BaseColor.DARK_GRAY);
+        Font labelFont = new Font(Font.FontFamily.HELVETICA, 10, Font.BOLD);
+        Font valueFont = new Font(Font.FontFamily.HELVETICA, 10, Font.NORMAL);
+        Font headerFont = new Font(Font.FontFamily.HELVETICA, 10, Font.BOLD, BaseColor.WHITE);
+        Font cellFont = new Font(Font.FontFamily.HELVETICA, 9, Font.NORMAL);
 
-    // ===== Logo =====
-    try {
-        Image logo = Image.getInstance("classpath:static/logo.jpeg");
-        logo.scaleToFit(80, 80);
-        logo.setAlignment(Image.ALIGN_CENTER);
-        document.add(logo);
-    } catch (Exception e) {
-        System.err.println("Logo non trouvé : " + e.getMessage());
+        // ===== Logo =====
+        try {
+            Image logo = Image.getInstance("classpath:static/logo.jpeg");
+            logo.scaleToFit(80, 80);
+            logo.setAlignment(Image.ALIGN_CENTER);
+            document.add(logo);
+        } catch (Exception e) {
+            System.err.println("Logo non trouvé : " + e.getMessage());
+        }
+
+        // ===== En-tête =====
+        Paragraph title = new Paragraph("SYSTÈME D'INFORMATION SUR LES MARCHÉS (SIM TCHAD)", mainTitleFont);
+        title.setAlignment(Element.ALIGN_CENTER);
+        document.add(title);
+
+        Paragraph subTitle = new Paragraph("RAPPORT D'ENQUÊTE", subTitleFont);
+        subTitle.setAlignment(Element.ALIGN_CENTER);
+        subTitle.setSpacingAfter(20f);
+        document.add(subTitle);
+
+        // ===== Section Informations (Mise en forme en grille) =====
+        PdfPTable infoTable = new PdfPTable(2);
+        infoTable.setWidthPercentage(100);
+        infoTable.setSpacingAfter(20f);
+
+        addInfoCell(infoTable, "Numéro de fiche :", (enquete != null ? "FICHE-" + enquete.getNumFiche() : "N/A"),
+                labelFont, valueFont);
+        addInfoCell(infoTable, "Collecteur :", (enqueteur != null ? enqueteur.getNomEnqueteur() : "N/A"), labelFont,
+                valueFont);
+        addInfoCell(infoTable, "Point de collecte :", (marche != null ? marche.getNomMarche() : "N/A"), labelFont,
+                valueFont);
+        addInfoCell(infoTable, "Contact :", (enqueteur != null ? enqueteur.getWhatsApp() : "N/A"), labelFont,
+                valueFont);
+        addInfoCell(infoTable, "Localisation :",
+                (commune != null ? commune.getNom() + " (" + commune.getDepartement().getProvince().getNom() + ")"
+                        : "N/A"),
+                labelFont, valueFont);
+        addInfoCell(infoTable, "Date du collecte :", sdf.format(new Date()), labelFont, valueFont);
+
+        document.add(infoTable);
+
+        // ===== Titre Tableau =====
+        Paragraph tableTitle = new Paragraph("DÉTAILS DES PRODUITS ET PRIX COLLECTÉS", labelFont);
+        tableTitle.setSpacingAfter(10f);
+        document.add(tableTitle);
+
+        // ===== Tableau de données =====
+        PdfPTable table = new PdfPTable(7);
+        table.setWidthPercentage(100);
+        table.setWidths(new float[] { 3, 2, 2, 2, 2, 3, 2 }); // Largeurs relatives des colonnes
+
+        // En-têtes
+        Stream.of("Produit", "Etat du produit", "Prix (kg)", "Prix (UML)", "Date", "Commerçant", "Statut")
+                .forEach(header -> {
+                    PdfPCell cell = new PdfPCell(new Phrase(header, headerFont));
+                    cell.setBackgroundColor(SIM_GREEN);
+                    cell.setHorizontalAlignment(Element.ALIGN_CENTER);
+                    cell.setPadding(6);
+                    cell.setBorderColor(BaseColor.WHITE);
+                    table.addCell(cell);
+                });
+
+        // Données
+        boolean alternate = false;
+        for (PrixMarche prix : prixList) {
+            BaseColor bgColor = alternate ? LIGHT_GRAY : BaseColor.WHITE;
+
+            table.addCell(createStyledCell(prix.getProduit() != null ? prix.getProduit().getNomProduit() : "-",
+                    cellFont, bgColor));
+            table.addCell(createStyledCell(prix.getQualiteProduit(), cellFont, bgColor));
+            table.addCell(createStyledCell(prix.getPrixUnite1() + " F", cellFont, bgColor));
+            table.addCell(createStyledCell(prix.getPrixUnite2() + " / " + prix.getUniteMesure2(), cellFont, bgColor));
+            table.addCell(createStyledCell(prix.getDateAjout() != null ? prix.getDateAjout().substring(0, 10) : "-",
+                    cellFont, bgColor));
+            table.addCell(createStyledCell(prix.getCommercant(), cellFont, bgColor));
+            table.addCell(createStyledCell(prix.getStatut(), cellFont, bgColor));
+
+            alternate = !alternate;
+        }
+
+        document.add(table);
+        document.close();
+
+        return out.toByteArray();
     }
 
-    // ===== En-tête =====
-    Paragraph title = new Paragraph("SYSTÈME D'INFORMATION SUR LES MARCHÉS (SIM TCHAD)", mainTitleFont);
-    title.setAlignment(Element.ALIGN_CENTER);
-    document.add(title);
-
-    Paragraph subTitle = new Paragraph("RAPPORT D'ENQUÊTE", subTitleFont);
-    subTitle.setAlignment(Element.ALIGN_CENTER);
-    subTitle.setSpacingAfter(20f);
-    document.add(subTitle);
-
-    // ===== Section Informations (Mise en forme en grille) =====
-    PdfPTable infoTable = new PdfPTable(2);
-    infoTable.setWidthPercentage(100);
-    infoTable.setSpacingAfter(20f);
-
-    addInfoCell(infoTable, "Numéro de fiche :", (enquete != null ? "FICHE-" + enquete.getNumFiche() : "N/A"), labelFont, valueFont);
-    addInfoCell(infoTable, "Collecteur :", (enqueteur != null ? enqueteur.getNomEnqueteur() : "N/A"), labelFont, valueFont);
-    addInfoCell(infoTable, "Point de collecte :", (marche != null ? marche.getNomMarche() : "N/A"), labelFont, valueFont);
-    addInfoCell(infoTable, "Contact :", (enqueteur != null ? enqueteur.getWhatsApp() : "N/A"), labelFont, valueFont);
-    addInfoCell(infoTable, "Localisation :", (commune != null ? commune.getNom() + " (" + commune.getDepartement().getProvince().getNom() + ")" : "N/A"), labelFont, valueFont);
-    addInfoCell(infoTable, "Date du collecte :", sdf.format(new Date()), labelFont, valueFont);
-    
-    document.add(infoTable);
-
-    // ===== Titre Tableau =====
-    Paragraph tableTitle = new Paragraph("DÉTAILS DES PRODUITS ET PRIX COLLECTÉS", labelFont);
-    tableTitle.setSpacingAfter(10f);
-    document.add(tableTitle);
-
-    // ===== Tableau de données =====
-    PdfPTable table = new PdfPTable(7);
-    table.setWidthPercentage(100);
-    table.setWidths(new float[]{3, 2, 2, 2, 2, 3, 2}); // Largeurs relatives des colonnes
-
-    // En-têtes
-    Stream.of("Produit", "Etat du produit", "Prix (kg)", "Prix (UML)", "Date", "Commerçant", "Statut").forEach(header -> {
-        PdfPCell cell = new PdfPCell(new Phrase(header, headerFont));
-        cell.setBackgroundColor(SIM_GREEN);
-        cell.setHorizontalAlignment(Element.ALIGN_CENTER);
-        cell.setPadding(6);
-        cell.setBorderColor(BaseColor.WHITE);
+    // Méthodes utilitaires pour garder le code propre
+    private void addInfoCell(PdfPTable table, String label, String value, Font lFont, Font vFont) {
+        PdfPCell cell = new PdfPCell();
+        // cell.setBorder(Rectangle.NO_BORDER);
+        Phrase p = new Phrase();
+        p.add(new Chunk(label + " ", lFont));
+        p.add(new Chunk(value, vFont));
+        cell.addElement(p);
+        cell.setPaddingBottom(8f);
         table.addCell(cell);
-    });
-
-    // Données
-    boolean alternate = false;
-    for (PrixMarche prix : prixList) {
-        BaseColor bgColor = alternate ? LIGHT_GRAY : BaseColor.WHITE;
-        
-        table.addCell(createStyledCell(prix.getProduit() != null ? prix.getProduit().getNomProduit() : "-", cellFont, bgColor));
-        table.addCell(createStyledCell(prix.getQualiteProduit(), cellFont, bgColor));
-        table.addCell(createStyledCell(prix.getPrixUnite1() + " F", cellFont, bgColor));
-        table.addCell(createStyledCell(prix.getPrixUnite2() + " / " + prix.getUniteMesure2(), cellFont, bgColor));
-        table.addCell(createStyledCell(prix.getDateAjout() != null ? prix.getDateAjout().substring(0, 10) : "-", cellFont, bgColor));
-        table.addCell(createStyledCell(prix.getCommercant(), cellFont, bgColor));
-        table.addCell(createStyledCell(prix.getStatut(), cellFont, bgColor));
-        
-        alternate = !alternate;
     }
 
-    document.add(table);
-    document.close();
-
-    return out.toByteArray();
-}
-
-// Méthodes utilitaires pour garder le code propre
-private void addInfoCell(PdfPTable table, String label, String value, Font lFont, Font vFont) {
-    PdfPCell cell = new PdfPCell();
-    // cell.setBorder(Rectangle.NO_BORDER);
-    Phrase p = new Phrase();
-    p.add(new Chunk(label + " ", lFont));
-    p.add(new Chunk(value, vFont));
-    cell.addElement(p);
-    cell.setPaddingBottom(8f);
-    table.addCell(cell);
-}
-
-private PdfPCell createStyledCell(String text, Font font, BaseColor bgColor) {
-    PdfPCell cell = new PdfPCell(new Phrase(text != null ? text : "N/A", font));
-    cell.setPadding(5);
-    cell.setBackgroundColor(bgColor);
-    cell.setBorderColor(new BaseColor(220, 220, 220));
-    cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-    return cell;
-}
+    private PdfPCell createStyledCell(String text, Font font, BaseColor bgColor) {
+        PdfPCell cell = new PdfPCell(new Phrase(text != null ? text : "N/A", font));
+        cell.setPadding(5);
+        cell.setBackgroundColor(bgColor);
+        cell.setBorderColor(new BaseColor(220, 220, 220));
+        cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        return cell;
+    }
 
     public PrixMarche updatePrixMarche(PrixMarche prix, String codePrix, MultipartFile imageFile) throws Exception {
 
         PrixMarche prixx = pRepository.findByCodePrix(codePrix);
+
+        // =========================
+        // UPDATE CHAMPS
+        // =========================
         prixx.setMarche(prix.getMarche());
         prixx.setNiveau(prix.getNiveau());
         prixx.setObservation(prix.getObservation());
@@ -441,12 +477,31 @@ private PdfPCell createStyledCell(String text, Font font, BaseColor bgColor) {
         prixx.setCommercant(prix.getCommercant());
         prixx.setStatut("En cours");
         prixx.setDateModif(codeGenerator.genereateDate());
-        // prixx.setCodePrix(prix.getCodePrix());
         prixx.setLatitude(prix.getLatitude());
         prixx.setLongitude(prix.getLongitude());
         prixx.setUniteTransport(prix.getUniteTransport());
         prixx.setMoyenTransport(prix.getMoyenTransport());
         prixx.setQualiteProduit(prix.getQualiteProduit());
+
+        // =========================
+        // 🔥 UPDATE DONNEES SPECIFIQUES
+        // =========================
+        if (prix.getDonneesSpecifiques() != null) {
+
+            List<DonneeSpecifiqueRequest> requests = prix.getDonneesSpecifiques()
+                    .stream()
+                    .map(d -> {
+                        DonneeSpecifiqueRequest r = new DonneeSpecifiqueRequest();
+                        r.setCaracteristiqueId(d.getCaracteristique().getId());
+                        r.setValeur(d.getValeur());
+                        return r;
+                    })
+                    .toList();
+
+            donneeSpecifiqueService.updateAll(
+                    prixx.getIdPrixMarche(),
+                    requests);
+        }
 
         if (imageFile != null) {
             try {
@@ -476,8 +531,14 @@ private PdfPCell createStyledCell(String text, Font font, BaseColor bgColor) {
                 throw new Exception("Erreur lors du traitement du fichier image : " + e.getMessage(), e);
             }
         }
-
+        // =========================
+        // SAVE
+        // =========================
         PrixMarche pr = pRepository.save(prixx);
+
+        // =========================
+        // IMAGE
+        // =========================
         if (imageFile != null && !imageFile.isEmpty()) {
             String logoUrl = "https://api.sim-prix.net/api/prix-marches/"
                     + pr.getCodePrix()
@@ -485,6 +546,7 @@ private PdfPCell createStyledCell(String text, Font font, BaseColor bgColor) {
             pr.setImageUrl(logoUrl);
             return pRepository.save(pr);
         }
+
         return pr;
     }
 
@@ -600,23 +662,6 @@ private PdfPCell createStyledCell(String text, Font font, BaseColor bgColor) {
 
         } else {
             return new ResponseEntity<>("Prix non trouvé avec le code " + codePrix, HttpStatus.BAD_REQUEST);
-        }
-    }
-
-    @Async
-    public ResponseEntity<String> sendMessageToCollector(String numero, byte[] pdfBytes, String filename, String msg)
-            throws Exception {
-
-        System.out.println("Début de l'envoi du PDF asynchrone...");
-
-        try {
-
-            send.sendFile(numero, pdfBytes, filename, msg);
-
-            return ResponseEntity.ok("Le PDF a été envoyé avec succès au collecteur.");
-
-        } catch (Exception e) {
-            throw new Exception("Erreur d'envoi du PDF : " + e.getMessage());
         }
     }
 
@@ -1042,6 +1087,23 @@ private PdfPCell createStyledCell(String text, Font font, BaseColor bgColor) {
             return ResponseEntity.ok("Validation ajoutée avec succès.");
         } catch (Exception e) {
             throw new Exception("Erreur d'envoi (async) : " + e.getMessage());
+        }
+    }
+
+    @Async
+    public ResponseEntity<String> sendMessageToCollector(String numero, byte[] pdfBytes, String filename, String msg)
+            throws Exception {
+
+        System.out.println("Début de l'envoi du PDF asynchrone...");
+
+        try {
+
+            send.sendFile(numero, pdfBytes, filename, msg);
+
+            return ResponseEntity.ok("Le PDF a été envoyé avec succès au collecteur.");
+
+        } catch (Exception e) {
+            throw new Exception("Erreur d'envoi du PDF : " + e.getMessage());
         }
     }
 

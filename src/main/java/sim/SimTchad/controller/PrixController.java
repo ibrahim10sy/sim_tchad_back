@@ -21,12 +21,13 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
+import sim.SimTchad.dto.DonneeSpecifiqueRequest;
 import sim.SimTchad.model.PrixMagasin;
 import sim.SimTchad.model.PrixMarche;
 import sim.SimTchad.model.UniteConventionnelle;
 import sim.SimTchad.model.Validation;
 import sim.SimTchad.repository.PrixMarcheRepository;
-import sim.SimTchad.repository.UniteRepository; 
+import sim.SimTchad.repository.UniteRepository;
 import sim.SimTchad.service.FileUpload;
 import sim.SimTchad.service.FileUploade;
 import sim.SimTchad.service.PrixMarcheService;
@@ -49,8 +50,7 @@ public class PrixController {
     @Operation(summary = "Création d'un PrixMarche")
     public ResponseEntity<PrixMarche> createPrixMarche(
             @RequestParam("prixMarche") String prixString,
-            @RequestParam(value = "image", required = false) MultipartFile imageFile
-    ) throws Exception {
+            @RequestParam(value = "image", required = false) MultipartFile imageFile) throws Exception {
         PrixMarche prix = new ObjectMapper().readValue(prixString, PrixMarche.class);
         return new ResponseEntity<>(prixService.createPrixMarche(prix, imageFile), HttpStatus.CREATED);
     }
@@ -59,11 +59,42 @@ public class PrixController {
     @Operation(summary = "Création multiple de PrixMarche")
     public ResponseEntity<List<PrixMarche>> createPrixMarches(
             @RequestParam("prixMarche") String prixString,
-            @RequestParam(value = "images", required = false) List<MultipartFile> imageFiles
-    ) throws Exception {
-        List<PrixMarche> prixList = new ObjectMapper().readValue(prixString, new TypeReference<List<PrixMarche>>() {});
-        return new ResponseEntity<>(prixService.createPrixMarcheList(prixList, imageFiles), HttpStatus.CREATED);
+            @RequestParam(value = "donneesSpecifiques", required = false) String donneesString,
+            @RequestParam(value = "images", required = false) List<MultipartFile> imageFiles) throws Exception {
+
+        ObjectMapper mapper = new ObjectMapper();
+
+        List<PrixMarche> prixList = mapper.readValue(prixString, new TypeReference<List<PrixMarche>>() {
+        });
+
+        List<List<DonneeSpecifiqueRequest>> donnees = null;
+
+        if (donneesString != null && !donneesString.isEmpty()) {
+            donnees = mapper.readValue(
+                    donneesString,
+                    new TypeReference<List<List<DonneeSpecifiqueRequest>>>() {
+                    });
+        }
+
+        List<PrixMarche> result = prixService.createPrixMarcheList(
+                prixList,
+                imageFiles,
+                donnees);
+
+        return new ResponseEntity<>(result, HttpStatus.CREATED);
     }
+    // @PostMapping("/batch")
+    // @Operation(summary = "Création multiple de PrixMarche")
+    // public ResponseEntity<List<PrixMarche>> createPrixMarches(
+    // @RequestParam("prixMarche") String prixString,
+    // @RequestParam(value = "images", required = false) List<MultipartFile>
+    // imageFiles
+    // ) throws Exception {
+    // List<PrixMarche> prixList = new ObjectMapper().readValue(prixString, new
+    // TypeReference<List<PrixMarche>>() {});
+    // return new ResponseEntity<>(prixService.createPrixMarcheList(prixList,
+    // imageFiles), HttpStatus.CREATED);
+    // }
 
     // ========================= MODIFICATION =========================
     @PutMapping("/{codePrix}")
@@ -71,13 +102,13 @@ public class PrixController {
     public ResponseEntity<PrixMarche> updatePrixMarche(
             @PathVariable String codePrix,
             @RequestParam("prixMarche") String prixString,
-            @RequestParam(value = "image", required = false) MultipartFile imageFile
-    ) throws Exception {
+            @RequestParam(value = "image", required = false) MultipartFile imageFile) throws Exception {
         PrixMarche prix = new ObjectMapper().readValue(prixString, PrixMarche.class);
         return new ResponseEntity<>(prixService.updatePrixMarche(prix, codePrix, imageFile), HttpStatus.OK);
     }
 
-    // ========================= ACTIVATION / DESACTIVATION =========================
+    // ========================= ACTIVATION / DESACTIVATION
+    // =========================
     @PutMapping("/{codePrix}/enable")
     @Operation(summary = "Valider un prix")
     public ResponseEntity<String> enablePrix(@PathVariable String codePrix) throws Exception {
@@ -122,7 +153,7 @@ public class PrixController {
         // Pageable pageable = PageRequest.of(0, size);
         return new ResponseEntity<>(prixService.getAllByIdMarcheByProduct(codeMarche), HttpStatus.OK);
     }
-    
+
     // ========================= RECUPERATION =========================
     @GetMapping("/{codePrix}")
     @Operation(summary = "Récupérer un PrixMarche par code")
@@ -146,8 +177,7 @@ public class PrixController {
     @Operation(summary = "Récupérer tous les prix par code produit avec pagination")
     public ResponseEntity<List<PrixMarche>> getByProduit(
             @RequestParam String codeProduit,
-            @RequestParam int size
-    ) {
+            @RequestParam int size) {
         Pageable pageable = PageRequest.of(0, size);
         return ResponseEntity.ok(prixService.getAllByIdProduit(codeProduit, pageable));
     }
@@ -198,11 +228,10 @@ public class PrixController {
     @Operation(summary = "Récupérer tous les PrixMarches validés")
     public Page<Validation> getValidations(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size
-    ) {
+            @RequestParam(defaultValue = "10") int size) {
         return prixService.getAllValidation(page, size);
     }
-    
+
     @GetMapping("/not-validated")
     @Operation(summary = "Récupérer tous les PrixMarches non validés")
     public ResponseEntity<List<PrixMarche>> getNotValidated() {
